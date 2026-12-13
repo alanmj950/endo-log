@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Endoscopy log</title>
+<meta name="claude:search" content="A work log app for an endoscopy technician. Record each procedure with doctor, scope breakages, repair minutes and in-services, then generate a daily report or a monthly report with totals, a daily chart and breakdowns by doctor and procedure. Built for iPhone Home Screen use, like a shift log or tracker.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Endo log">
+<meta name="theme-color" content="#00a862">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e6f4ec);--mist:light-dark(#eafaf2,#0e2118);--line:light-dark(#d9e4de,#1f3a2d);--mute:light-dark(#56635c,#9db4a7);--g:#00a862;--gd:light-dark(#007a47,#3fd18f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-weight:650;line-height:1.1;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+.mute{color:var(--mute);margin:4px 0 12px}.scroll{overflow-x:auto}
+.pri,.sec{min-height:48px;border-radius:12px;padding:0 18px;font-weight:600;cursor:pointer;border:0}
+.pri{background:var(--g);color:#fff}.sec{background:var(--mist);color:var(--gd);border:1px solid var(--line)}
+.bad{color:#d12c2c}.btns{display:flex;flex-wrap:wrap;gap:10px}
+.sh{font-size:20px;margin:28px 0 6px}
+input[type=text],input[type=number],input[type=date],input[type=month],select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);-webkit-appearance:none;appearance:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<style>
+.top{background:var(--g);color:#fff;padding:calc(env(safe-area-inset-top) + 20px) 0 24px}
+.top p{margin:0;opacity:.92}.who{font-weight:600}
+.big{font-size:52px;font-weight:650;line-height:1.05;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+.big small{font-size:17px;font-weight:500;opacity:.92}
+#warn{background:#fff4d6;color:#5a4300;padding:10px 16px;font-size:14px}
+</style>
+<header class="top"><div class="wrap"><p class="who" id="who">Endoscopy log</p><p id="hdate"></p><div class="big"><span id="hval">0</span> <small>breakages today</small></div><p id="hsub">No entries yet today</p></div></header>
+<div id="warn" hidden>This view can't save data. Open the app from its own link and add it to the Home Screen.</div>
+
+<style>
+.tab{padding-top:20px}
+.row{display:block;margin-bottom:14px}.row>span{display:block;font-weight:600;margin-bottom:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.yn,.sites{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sites{grid-template-columns:repeat(3,minmax(0,1fr))}
+.yn button,.sites button{padding:4px 6px;line-height:1.2;overflow-wrap:anywhere;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.yn button[aria-pressed=true],.sites button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+#f .pri{flex:1}
+.setup{background:var(--mist);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}.setup button{display:block;margin-top:10px}
+.editbar{background:var(--mist);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-weight:600;color:var(--gd)}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.list .t{color:var(--mute);font-size:14px;width:64px;flex:none;padding-top:2px;font-variant-numeric:tabular-nums}
+.list .v{flex:1;overflow-wrap:anywhere}.list .v b{display:block}.list .v small{color:var(--mute);font-size:14px}
+.ib{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.ib svg{width:20px;height:20px}
+.empty{color:var(--mute);padding:18px 0}
+.req{color:#d12c2c;font-style:normal}.err{display:block;color:#d12c2c;font-size:14px;margin-top:4px}input.bad{border-color:#d12c2c;border-width:2px}
+</style>
+<main>
+<section id="t-add" class="tab wrap">
+<div class="setup" id="setup" hidden><b>First time here?</b> Add your name and your hospital names in Settings. <button class="sec" type="button" id="goSet">Open Settings</button></div>
+<div class="editbar" id="editbar" hidden>Editing an entry</div>
+<form id="f" novalidate autocomplete="off">
+<label class="row"><span>Date</span><input type="date" id="edate"></label>
+<div class="row"><span>Hospital site</span><div class="sites" id="sitebtns"></div></div>
+<label class="row"><span>Procedure name <em class="req">*</em></span><input type="text" id="proc" list="procs" placeholder="e.g. Colonoscopy"><datalist id="procs"></datalist><small class="err" id="procErr" hidden>Enter the procedure name</small></label>
+<label class="row"><span>Doctor name <em class="req">*</em></span><input type="text" id="doc" list="docs" placeholder="e.g. Dr. Patel"><datalist id="docs"></datalist><small class="err" id="docErr" hidden>Enter the doctor name</small></label>
+<label class="row"><span>Number of procedures</span><input type="number" id="cnt" inputmode="numeric" min="1" step="1" value="1"></label>
+<div class="two">
+<label class="row"><span>Breakages</span><input type="number" id="brk" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+<label class="row"><span>Repair time (min)</span><input type="number" id="mins" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+</div>
+<div class="row"><span>In-services</span><div class="yn"><button type="button" data-ins="no" aria-pressed="true">No</button><button type="button" data-ins="yes" aria-pressed="false">Yes</button></div></div>
+<label class="row" id="insRow" hidden><span>Number of in-services</span><input type="number" id="insN" inputmode="numeric" min="1" step="1" value="1"></label>
+<div class="btns"><button class="pri" type="submit" id="saveBtn">Save entry</button><button class="sec" type="button" id="cancelEdit" hidden>Cancel</button></div>
+</form>
+<h2 class="sh" id="ldate">Today's entries</h2>
+<ul id="list" class="list"></ul>
+</section>
+
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--mist);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:none;font-weight:600;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.rep{margin-top:24px}.rep h2{font-size:28px}.rep .sub{color:var(--mute);margin:4px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.kpis div{background:var(--mist);border-radius:14px;padding:14px}
+.kpis span{display:block;font-size:14px;color:var(--mute)}
+.kpis strong{display:block;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpis small{color:var(--mute);font-size:13px}
+.kpis .hero{background:var(--g);color:#fff}.kpis .hero span,.kpis .hero small{color:#fffe}
+.chart{margin:8px 0 22px}.chart h3{font-size:16px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chart select{width:auto;min-height:40px;padding:6px 10px}
+.bars{display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid var(--line)}
+.bars button{flex:1;border:0;padding:0;background:var(--g);border-radius:3px 3px 0 0;cursor:pointer;min-height:2px}
+.bars button.z{background:var(--line)}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.rep h3.t{font-size:18px;margin:22px 0 6px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+tr.go{cursor:pointer}tr.go td:first-child{color:var(--gd);font-weight:600}
+.acts{margin-top:22px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<section id="t-rep" class="tab wrap" hidden>
+<div class="seg"><button type="button" data-m="day" aria-pressed="true">Daily</button><button type="button" data-m="month" aria-pressed="false">Monthly</button></div>
+<div class="pick"><input type="date" id="rday" aria-label="Day"><input type="month" id="rmonth" aria-label="Month" hidden><button class="pri" id="gen" type="button">Generate report</button></div>
+<label class="row" style="margin:10px 0 0"><span class="sr">Site</span><select id="rsite" aria-label="Hospital site"></select></label>
+<div id="out"></div>
+</section>
+
+<section id="t-set" class="tab wrap" hidden>
+<h2 class="sh" style="margin-top:0">Your name</h2>
+<p class="mute">Shown at the top of the app and on reports. Saved only on this phone.</p>
+<label class="row"><span class="sr">Your name</span><input type="text" id="uname" placeholder="Your name" autocomplete="name"></label>
+<h2 class="sh">Hospital sites</h2>
+<p class="mute">Type the names of your three sites. They are saved only on this phone. Renaming a site updates all past entries too.</p>
+<div id="snames"></div>
+<h2 class="sh">Backup</h2>
+<p class="mute">Entries are saved only on this phone. Save a backup now and then, for example at the end of each month.</p>
+<div class="btns"><button class="sec" id="bdl" type="button">Save backup file</button><button class="sec" id="bcp" type="button">Copy backup</button><label class="sec" style="display:inline-flex;align-items:center">Restore backup<input type="file" id="bin" accept=".json,application/json" hidden></label></div>
+<h2 class="sh">Start over</h2>
+<button class="sec bad" id="wipe" type="button">Delete all entries</button>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(3,1fr);z-index:5}
+nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weight:600;font-size:15px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--gd)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;z-index:9;transition:opacity .2s,transform .2s}
+#toast[hidden]{display:flex!important;opacity:0;transform:translateY(10px);pointer-events:none}
+#toast span{flex:1}#toast button{min-height:40px;border:0;border-radius:8px;background:var(--g);color:#fff;font-weight:600;padding:0 14px}
+#modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px;z-index:10}
+#modal[hidden]{display:none}
+#modal .box{background:var(--bg);border-radius:16px;padding:20px;max-width:380px;width:100%}
+#modal p{margin:0 0 16px;white-space:pre-line}#modal h3{font-size:19px;margin-bottom:10px}#modal .btns{justify-content:flex-end}
+</style>
+<nav>
+<button type="button" data-t="add" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Add</button>
+<button type="button" data-t="rep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/></svg>Reports</button>
+<button type="button" data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+</nav>
+<div id="toast" role="status" hidden><span></span><button type="button" hidden>Undo</button></div>
+<div id="modal" hidden><div class="box" role="alertdialog" aria-modal="true"><h3 id="mtitle"></h3><p id="mmsg"></p><div class="btns"><button class="sec" id="mno" type="button">Cancel</button><button class="pri" id="myes" type="button">OK</button></div></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const K='endolog.v1';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const ym=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+const toD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d||1)};
+const fmtDate=s=>toD(s).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+const fmtShort=s=>toD(s).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const fmtMonth=s=>toD(s).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+const fmtTime=ts=>new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const fmtMins=m=>m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const n=(w,c)=>`${c} ${w}${c===1?'':'s'}`;
+const ents=c=>`${c} entr${c===1?'y':'ies'}`;
+const int=v=>{const x=parseInt(String(v).trim(),10);return isNaN(x)||x<0?0:x};
+
+let S=null,canSave=true;
+try{localStorage.setItem('__t','1');localStorage.removeItem('__t');S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){canSave=false}
+if(!S||!Array.isArray(S.entries))S={entries:[]};
+if(!Array.isArray(S.sites)||!S.sites.length)S.sites=[{id:'s1',name:''},{id:'s2',name:''},{id:'s3',name:''}];
+const siteName=id=>{const i=S.sites.findIndex(x=>x.id===id);return i<0?'(no site)':S.sites[i].name||`Site ${i+1}`};
+const byName=()=>S.name?` — ${S.name}`:'';
+if(!canSave)$('#warn').hidden=false;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){$('#warn').hidden=false}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+const onDay=d=>S.entries.filter(e=>e.date===d).sort((a,b)=>a.ts-b.ts);
+const inMonth=m=>S.entries.filter(e=>e.date.startsWith(m+'-')).sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
+const sum=list=>({n:list.length,c:list.reduce((a,e)=>a+(e.cnt||1),0),brk:list.reduce((a,e)=>a+e.brk,0),mins:list.reduce((a,e)=>a+e.mins,0),ins:list.reduce((a,e)=>a+(e.ins?e.insN:0),0),insE:list.filter(e=>e.ins).length});
+const insTxt=e=>e.ins?`Yes (${e.insN})`:'No';
+
+/* toast + confirm */
+let tt;
+function toast(msg,undo){const t=$('#toast'),b=t.querySelector('button');t.querySelector('span').textContent=msg;b.hidden=!undo;b.onclick=()=>{undo();t.hidden=true};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:2200)}
+function ask(msg,ok='OK',title=''){return new Promise(r=>{$('#toast').hidden=true;$('#mtitle').textContent=title;$('#mtitle').hidden=!title;$('#mmsg').textContent=msg;$('#myes').textContent=ok;$('#modal').hidden=false;$('#myes').focus();const done=v=>{$('#modal').hidden=true;r(v)};$('#myes').onclick=()=>done(true);$('#mno').onclick=()=>done(false)})}
+
+/* header */
+function renderHead(){
+  $('#who').textContent=(S.name?S.name+' · ':'')+'Endoscopy log';
+  $('#setup').hidden=!!(S.name||S.sites.some(x=>x.name));
+  const d=ymd(new Date()),s=sum(onDay(d));
+  $('#hdate').textContent=fmtDate(d);$('#hval').textContent=s.brk;
+  $('#hsub').textContent=s.n?`${n('procedure',s.c)} · ${fmtMins(s.mins)} repairing · ${n('in-service',s.ins)}`:'No entries yet today';
+}
+
+/* suggestions from past entries, most used first */
+function renderSuggest(){
+  const top=k=>{const m=new Map();for(const e of S.entries){const v=(e[k]||'').trim();if(v)m.set(v,(m.get(v)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1]).map(x=>`<option value="${esc(x[0])}">`).join('')};
+  $('#procs').innerHTML=top('proc');$('#docs').innerHTML=top('doc');
+}
+
+/* sites */
+let site=S.sites.some(x=>x.id===S.lastSite)?S.lastSite:S.sites[0].id;
+function renderSites(){
+  $('#sitebtns').innerHTML=S.sites.map(x=>`<button type="button" data-site="${x.id}" aria-pressed="${x.id===site}">${esc(siteName(x.id))}</button>`).join('');
+  const v=$('#rsite').value||'all';
+  $('#rsite').innerHTML=`<option value="all">All sites</option>`+S.sites.map(x=>`<option value="${x.id}">${esc(siteName(x.id))}</option>`).join('');
+  $('#rsite').value=v;
+  $('#snames').innerHTML=S.sites.map((x,i)=>`<label class="row"><span>Site ${i+1}</span><input type="text" data-sn="${x.id}" value="${esc(x.name)}" placeholder="Site ${i+1}"></label>`).join('');
+}
+$('#sitebtns').addEventListener('click',ev=>{const b=ev.target.closest('[data-site]');if(!b)return;site=b.dataset.site;$$('[data-site]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.site===site))});
+$('#snames').addEventListener('input',ev=>{const id=ev.target.dataset.sn;if(!id)return;S.sites.find(x=>x.id===id).name=ev.target.value.trim();save();renderHead();
+  $$('[data-site]').forEach(b=>b.textContent=siteName(b.dataset.site));
+  for(const o of $('#rsite').options)if(o.value!=='all')o.textContent=siteName(o.value);renderList()});
+$('#rsite').addEventListener('change',generate);
+$('#uname').addEventListener('input',()=>{S.name=$('#uname').value.trim();save();renderHead()});
+$('#goSet').addEventListener('click',()=>showTab('set'));
+const flt=l=>{const v=$('#rsite').value||'all';return v==='all'?l:l.filter(e=>e.site===v)};
+const siteSub=()=>{const v=$('#rsite').value||'all';return v==='all'?'All sites':siteName(v)};
+
+/* add / edit */
+let ins=false,editing=null;
+function setIns(v){ins=v;$$('[data-ins]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.ins==='yes')===v));$('#insRow').hidden=!v;if(v&&!int($('#insN').value))$('#insN').value=1}
+$$('[data-ins]').forEach(b=>b.addEventListener('click',()=>setIns(b.dataset.ins==='yes')));
+function resetForm(){for(const id of ['proc','doc','brk','mins'])$('#'+id).value='';$('#cnt').value=1;for(const id of ['proc','doc']){$('#'+id).classList.remove('bad');$('#'+id+'Err').hidden=true}$('#insN').value=1;setIns(false);editing=null;$('#editbar').hidden=true;$('#cancelEdit').hidden=true;$('#saveBtn').textContent='Save entry'}
+$('#cancelEdit').addEventListener('click',()=>{resetForm();renderList()});
+for(const id of ['proc','doc'])$('#'+id).addEventListener('input',()=>{if($('#'+id).value.trim()){$('#'+id).classList.remove('bad');$('#'+id+'Err').hidden=true}});
+
+function renderList(){
+  const d=$('#edate').value||ymd(new Date()),list=onDay(d).reverse();
+  $('#ldate').textContent=d===ymd(new Date())?"Today's entries":'Entries on '+fmtShort(d);
+  const pen='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+  const bin='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>';
+  $('#list').innerHTML=list.length?list.map(e=>`<li><span class="t">${esc(fmtTime(e.ts))}</span><span class="v"><b>${esc(e.proc||'No procedure')}${e.doc?' · '+esc(e.doc):''}</b><small>${esc(siteName(e.site))}</small><br><small>${n('procedure',e.cnt||1)} · ${n('breakage',e.brk)} · ${esc(fmtMins(e.mins))} repair · In-service: ${esc(insTxt(e))}</small></span><button class="ib" type="button" data-edit="${esc(e.id)}" aria-label="Edit entry">${pen}</button><button class="ib" type="button" data-del="${esc(e.id)}" aria-label="Delete entry">${bin}</button></li>`).join(''):'<li class="empty">Nothing saved for this day yet.</li>';
+}
+$('#f').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const e={date:$('#edate').value||ymd(new Date()),site,proc:$('#proc').value.trim(),doc:$('#doc').value.trim(),cnt:Math.max(1,int($('#cnt').value)),brk:int($('#brk').value),mins:int($('#mins').value),ins,insN:ins?Math.max(1,int($('#insN').value)):0};
+  let first=null;
+  for(const id of ['proc','doc']){const bad=!e[id];$('#'+id).classList.toggle('bad',bad);$('#'+id+'Err').hidden=!bad;if(bad&&!first)first=$('#'+id)}
+  if(first){first.focus();toast('Procedure name and doctor name are required');return}
+  const summary=`Date: ${fmtDate(e.date)}\nSite: ${siteName(e.site)}\nProcedure: ${e.proc}\nDoctor: ${e.doc}\nNumber of procedures: ${e.cnt}\nBreakages: ${e.brk}\nRepair time: ${e.mins} min\nIn-services: ${e.ins?'Yes ('+e.insN+')':'No'}`;
+  if(!await ask(summary,editing?'Save changes':'Save',editing?'Save changes to this entry?':'Save this entry?'))return;
+  if(editing){const old=S.entries.find(x=>x.id===editing);if(old)Object.assign(old,e);toast('Entry updated')}
+  else{S.entries.push({id:uid(),ts:Date.now(),...e});toast('Saved')}
+  S.lastSite=site;save();resetForm();$('#edate').value=e.date;renderList();renderHead();renderSuggest();
+});
+$('#edate').addEventListener('change',renderList);
+const entryLine=e=>`${fmtShort(e.date)}, ${fmtTime(e.ts)}\n${siteName(e.site)} · ${e.proc||'-'} · ${e.doc||'-'}`;
+async function startEdit(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  if(!await ask(entryLine(e),'Edit','Edit this entry?'))return;
+  showTab('add');editing=e.id;
+  $('#edate').value=e.date;$('#proc').value=e.proc;$('#doc').value=e.doc;$('#cnt').value=e.cnt||1;$('#brk').value=e.brk||'';$('#mins').value=e.mins||'';$('#insN').value=e.insN||1;setIns(!!e.ins);
+  if(e.site){site=e.site;$$('[data-site]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.site===site))}
+  $('#editbar').hidden=false;$('#cancelEdit').hidden=false;$('#saveBtn').textContent='Save changes';renderList();window.scrollTo({top:0,behavior:'smooth'});
+}
+async function delEntry(id){
+  const e=S.entries.find(x=>x.id===id);if(!e)return false;
+  if(!await ask(entryLine(e)+'\n\nThis entry will be removed from your reports.','Delete','Delete this entry?'))return false;
+  S.entries=S.entries.filter(x=>x.id!==id);if(editing===id)resetForm();save();renderList();renderHead();renderSuggest();
+  toast('Entry deleted',()=>{S.entries.push(e);save();renderList();renderHead();renderSuggest();if(!$('#t-rep').hidden)generate()});
+  return true;
+}
+$('#list').addEventListener('click',ev=>{
+  const ed=ev.target.closest('[data-edit]');if(ed){startEdit(ed.dataset.edit);return}
+  const b=ev.target.closest('[data-del]');if(b)delEntry(b.dataset.del);
+});
+
+/* reports */
+let mode='day',last=null,metric='brk';
+function setMode(m){mode=m;$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$('#rday').hidden=m!=='day';$('#rmonth').hidden=m!=='month'}
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>{setMode(b.dataset.m);generate()}));
+$('#gen').addEventListener('click',generate);
+$('#rday').addEventListener('change',generate);$('#rmonth').addEventListener('change',generate);
+
+const kpis=(s,days)=>`<div class="kpis">
+<div class="hero"><span>Breakages</span><strong>${s.brk}</strong><small>${days?`${(s.brk/days).toFixed(1)} per working day`:`across ${ents(s.n)}`}</small></div>
+<div><span>Repair time</span><strong>${s.mins} min</strong><small>${s.mins>=60?esc(fmtMins(s.mins)):'&nbsp;'}</small></div>
+<div><span>In-services</span><strong>${s.ins}</strong><small>on ${ents(s.insE)}</small></div>
+<div><span>Procedures logged</span><strong>${s.c}</strong><small>${days?n('working day',days):'&nbsp;'}</small></div></div>`;
+const acts=`<div class="btns acts"><button class="sec" type="button" data-act="copy">Copy report</button><button class="sec" type="button" data-act="csv">Save as CSV (Excel)</button></div>`;
+
+function group(list,fn){const m=new Map();for(const e of list){const key=(fn(e)||'').trim()||'(not entered)';(m.get(key)||m.set(key,[]).get(key)).push(e)}return[...m].map(([key,l])=>({key,...sum(l)})).sort((a,b)=>b.c-a.c||a.key.localeCompare(b.key))}
+const groupTable=(title,label,rows)=>`<h3 class="t">${title}</h3><div class="scroll"><table class="stack"><thead><tr><th>${label}</th><th>Procedures</th><th>Breakages</th><th>Repair min</th><th>In-services</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.key)}</td><td>${r.c}</td><td>${r.brk}</td><td>${r.mins}</td><td>${r.ins}</td></tr>`).join('')}</tbody></table></div>`;
+
+function dayReport(d){
+  const list=flt(onDay(d)),s=sum(list);
+  last={file:`endoscopy-log-${d}`,list,text:dayText(d,list,s)};
+  if(!list.length)return `<div class="rep"><h2>Daily report</h2><p class="sub">${esc(fmtDate(d))} · ${esc(siteSub())}</p><p class="empty">No entries on this day.</p></div>`;
+  return `<div class="rep"><h2>Daily report</h2><p class="sub">${esc(fmtDate(d))} · ${esc(siteSub())}</p>${kpis(s,0)}
+  <h3 class="t">Entries</h3><div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Site</th><th>Procedure</th><th>Doctor</th><th>Count</th><th>Breakages</th><th>Repair min</th><th>In-service</th><th></th></tr></thead>
+  <tbody>${list.map(e=>`<tr><td>${esc(fmtTime(e.ts))}</td><td>${esc(siteName(e.site))}</td><td>${esc(e.proc)}</td><td>${esc(e.doc)}</td><td>${e.cnt||1}</td><td>${e.brk}</td><td>${e.mins}</td><td>${esc(insTxt(e))}</td><td><div class="btns"><button class="sec" type="button" data-edit="${esc(e.id)}">Edit</button><button class="sec bad" type="button" data-del="${esc(e.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>${acts}</div>`;
+}
+function monthReport(m){
+  const list=flt(inMonth(m)),dim=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),s=sum(list);
+  const by={};for(const e of list)(by[e.date]=by[e.date]||[]).push(e);
+  const days=Object.keys(by).sort();
+  last={file:`endoscopy-log-${m}`,list,text:monthText(m,list,s,by,days,dim)};
+  const head=`<h2>Monthly report</h2><p class="sub">${esc(fmtMonth(m))} · 1–${dim} · ${esc(siteSub())}</p>`;
+  if(!list.length)return `<div class="rep">${head}<p class="empty">No entries in this month.</p></div>`;
+  const M={brk:'Breakages',mins:'Repair minutes',ins:'In-services',c:'Procedures'};
+  const vals=Array.from({length:dim},(_,i)=>{const d=`${m}-${pad(i+1)}`;return{d,v:by[d]?sum(by[d])[metric]:0}});
+  const mx=Math.max(...vals.map(x=>x.v))||1;
+  const chart=`<div class="chart"><h3>Each day: <select id="metric" aria-label="Chart shows">${Object.entries(M).map(([k,l])=>`<option value="${k}"${k===metric?' selected':''}>${l}</option>`).join('')}</select></h3>
+  <div class="bars">${vals.map(x=>`<button type="button" data-day="${x.d}" class="${x.v?'':'z'}" style="height:${x.v?Math.max(3,x.v/mx*100):2}%" aria-label="${esc(fmtShort(x.d))}: ${x.v}"></button>`).join('')}</div>
+  <div class="ax"><span>1</span><span>${Math.round(dim/2)}</span><span>${dim}</span></div></div>`;
+  return `<div class="rep">${head}${kpis(s,days.length)}${chart}
+  <h3 class="t">By day <span style="font-weight:400;font-size:14px;color:var(--mute)">· tap a day for its report</span></h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Procedures</th><th>Breakages</th><th>Repair min</th><th>In-services</th></tr></thead>
+  <tbody>${days.map(d=>{const t=sum(by[d]);return `<tr class="go" data-day="${d}"><td>${esc(fmtShort(d))}</td><td>${t.c}</td><td>${t.brk}</td><td>${t.mins}</td><td>${t.ins}</td></tr>`}).join('')}</tbody></table></div>
+  ${($('#rsite').value||'all')==='all'?groupTable('By site','Site',group(list,e=>siteName(e.site))):''}${groupTable('By doctor','Doctor',group(list,e=>e.doc))}${groupTable('By procedure','Procedure',group(list,e=>e.proc))}${acts}</div>`;
+}
+const totLines=s=>[`Procedures logged: ${s.c}`,`Breakages: ${s.brk}`,`Repair time: ${fmtMins(s.mins)} (${s.mins} min)`,`In-services: ${s.ins} (on ${ents(s.insE)})`];
+function dayText(d,list,s){
+  const L=['Endoscopy daily report'+byName(),fmtDate(d),siteSub(),'',...totLines(s),''];
+  for(const e of list)L.push(`${fmtTime(e.ts)} · ${siteName(e.site)} · ${e.proc||'-'} · ${e.doc||'-'} · ${n('procedure',e.cnt||1)} · breakages ${e.brk} · repair ${e.mins} min · in-service ${insTxt(e)}`);
+  return L.join('\n');
+}
+function monthText(m,list,s,by,days,dim){
+  const L=['Endoscopy monthly report'+byName(),`${fmtMonth(m)} (1–${dim})`,siteSub(),'',...totLines(s),`Working days logged: ${days.length}`,'','By day:'];
+  for(const d of days){const t=sum(by[d]);L.push(`${fmtShort(d)}: ${t.c} procedures, ${t.brk} breakages, ${t.mins} min repair, ${t.ins} in-services`)}
+  for(const [t,k] of [['By site:',e=>siteName(e.site)],['By doctor:',e=>e.doc],['By procedure:',e=>e.proc]]){L.push('',t);for(const r of group(list,k))L.push(`${r.key}: ${r.c} procedures, ${r.brk} breakages, ${r.mins} min repair, ${r.ins} in-services`)}
+  return L.join('\n');
+}
+function generate(){$('#out').innerHTML=mode==='day'?dayReport($('#rday').value||ymd(new Date())):monthReport($('#rmonth').value||ym(new Date()))}
+$('#out').addEventListener('change',ev=>{if(ev.target.id==='metric'){metric=ev.target.value;generate()}});
+$('#out').addEventListener('click',async ev=>{
+  const ed=ev.target.closest('[data-edit]');if(ed){startEdit(ed.dataset.edit);return}
+  const dl=ev.target.closest('[data-del]');if(dl){if(await delEntry(dl.dataset.del))generate();return}
+  const day=ev.target.closest('[data-day]');if(day){$('#rday').value=day.dataset.day;setMode('day');generate();$('#out').scrollIntoView({block:'start'});return}
+  const a=ev.target.closest('[data-act]');if(!a||!last)return;
+  if(a.dataset.act==='copy')copy(last.text);
+  else{const cell=s=>{s=String(s??'');return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+    const rows=[['Date','Time','Site','Procedure','Doctor','Number of procedures','Breakages','Repair minutes','In-service','In-service count'],...last.list.map(e=>[e.date,fmtTime(e.ts),siteName(e.site),e.proc,e.doc,e.cnt||1,e.brk,e.mins,e.ins?'Yes':'No',e.insN])];
+    exportFile(last.file+'.csv','﻿'+rows.map(r=>r.map(cell).join(',')).join('\n'),'text/csv')}
+});
+
+function copy(text){try{navigator.clipboard.writeText(text).then(()=>toast('Report copied — paste it into an email or message'),()=>toast("Couldn't copy here"))}catch(e){toast("Couldn't copy here")}}
+async function exportFile(name,text,type){
+  try{const file=new File([text],name,{type});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
+  }catch(e){}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+  catch(e){toast("Couldn't save a file here — use Copy instead")}
+}
+
+/* backup */
+const backup=()=>JSON.stringify({app:'endolog',version:1,saved:new Date().toISOString(),...S});
+$('#bdl').addEventListener('click',()=>exportFile(`endoscopy-log-backup-${ymd(new Date())}.json`,backup(),'application/json'));
+$('#bcp').addEventListener('click',()=>copy(backup()));
+$('#bin').addEventListener('change',async ev=>{
+  const file=ev.target.files[0];ev.target.value='';if(!file)return;
+  let d;try{d=JSON.parse(await file.text())}catch(e){toast("That file isn't a backup");return}
+  if(!d||d.app!=='endolog'||!Array.isArray(d.entries)){toast("That file isn't a backup");return}
+  if(!await ask(`Replace everything on this phone with the backup (${ents(d.entries.length)})?`,'Restore'))return;
+  S={entries:d.entries,name:d.name||S.name||'',sites:Array.isArray(d.sites)&&d.sites.length?d.sites:S.sites,lastSite:d.lastSite};save();site=S.sites.some(x=>x.id===S.lastSite)?S.lastSite:S.sites[0].id;renderAll();toast('Backup restored');
+});
+$('#wipe').addEventListener('click',async()=>{
+  if(!S.entries.length){toast('There are no entries');return}
+  if(!await ask(`Delete all ${ents(S.entries.length)}? This can't be undone unless you have a backup.`,'Delete all'))return;
+  S.entries=[];save();resetForm();renderAll();toast('All entries deleted');
+});
+
+/* tabs */
+function showTab(t){
+  for(const id of ['add','rep','set'])$('#t-'+id).hidden=id!==t;
+  $$('nav button').forEach(b=>b.dataset.t===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(t==='rep')generate();if(t==='add')renderList();
+  window.scrollTo(0,0);
+}
+$$('nav button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.t)));
+
+function renderAll(){$('#uname').value=S.name||'';renderSites();renderList();renderHead();renderSuggest();if(!$('#t-rep').hidden)generate()}
+const now=new Date();$('#edate').value=ymd(now);$('#rday').value=ymd(now);$('#rmonth').value=ym(now);
+renderAll();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderHead()});
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body></html>
